@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Reverse Clock</title>
+<style>
+  :root{
+    --bg:#0B0B0C;
+    --bezel-hi:#3a3a3d;
+    --bezel-mid:#161617;
+    --bezel-lo:#050506;
+    --face-hi:#1d1d1f;
+    --face-lo:#0b0b0c;
+    --text:#FFFFFF;
+    --muted:#9a9a9e;
+    --accent:#9BE564;
+    --lcd:#D7F2C4;
+    --lcd-bg:#0a0e0a;
+    --second:#E9E9EC;
+  }
+
+  *{ box-sizing:border-box; }
+
+  html,body{
+    height:100%;
+    margin:0;
+  }
+
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:32px 16px;
+    overflow-x:hidden;
+  }
+
+  .page{
+    width:100%;
+    max-width:560px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+  }
+
+  /* ---------- Clock ---------- */
+  .clock-wrapper{
+    width:min(86vw,72vh,440px);
+    aspect-ratio:1/1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+  }
+
+  /* Outer bezel: thick brushed-metal ring with realistic depth */
+  .clock-bezel{
+    position:relative;
+    width:100%;
+    height:100%;
+    border-radius:50%;
+    background:linear-gradient(155deg, var(--bezel-hi) 0%, var(--bezel-mid) 45%, var(--bezel-lo) 100%);
+    box-shadow:
+      0 25px 55px rgba(0,0,0,0.55),
+      0 8px 18px rgba(0,0,0,0.35),
+      inset 0 2px 2px rgba(255,255,255,0.06),
+      inset 0 -3px 8px rgba(0,0,0,0.7);
+  }
+
+  /* Inner dial face, set back from the bezel */
+  .clock{
+    position:absolute;
+    top:8%;
+    left:8%;
+    width:84%;
+    height:84%;
+    border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, var(--face-hi), var(--face-lo) 72%);
+    box-shadow:
+      inset 0 0 0 1px rgba(255,255,255,0.05),
+      inset 0 4px 18px rgba(0,0,0,0.65),
+      inset 0 -2px 6px rgba(255,255,255,0.02);
+  }
+
+  .tick{
+    position:absolute;
+    top:50%;
+    left:50%;
+    background:var(--muted);
+    border-radius:2px;
+    transform-origin:center center;
+    will-change:transform;
+    z-index:1;
+  }
+
+  .tick.major{
+    background:var(--text);
+    opacity:0.95;
+  }
+
+  .tick.minor{
+    opacity:0.5;
+  }
+
+  .number{
+    position:absolute;
+    top:0;
+    left:0;
+    transform:translate(-50%,-50%);
+    color:var(--text);
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    user-select:none;
+    line-height:1;
+    z-index:1;
+  }
+
+  /* ---------- Reverse label + arrow (upper-center, matches reference) ---------- */
+  .reverse-label{
+    position:absolute;
+    top:31%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    text-align:center;
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:2px;
+    user-select:none;
+  }
+
+  .reverse-label .label-text{
+    font-size:clamp(9px,2.6vw,12.5px);
+    font-weight:600;
+    letter-spacing:0.14em;
+    color:var(--text);
+    white-space:nowrap;
+  }
+
+  .reverse-label .label-arrow{
+    font-size:clamp(10px,2.8vw,13px);
+    color:var(--muted);
+    line-height:1;
+  }
+
+  /* ---------- LCD digital readout (lower-center, matches reference) ---------- */
+  .digital-readout{
+    position:absolute;
+    top:67%;
+    left:50%;
+    transform:translate(-50%,-50%);
+    z-index:2;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:5px;
+    user-select:none;
+  }
+
+  .digital-time{
+    background:var(--lcd-bg);
+    color:var(--lcd);
+    font-family:"Courier New",Consolas,monospace;
+    font-weight:700;
+    font-size:clamp(11px,3.4vw,16px);
+    letter-spacing:0.06em;
+    padding:4px 10px;
+    border-radius:3px;
+    border:1px solid rgba(255,255,255,0.08);
+    box-shadow:inset 0 0 6px rgba(0,0,0,0.8), 0 0 6px rgba(215,242,196,0.08);
+    white-space:nowrap;
+  }
+
+  .date{
+    font-size:clamp(6.5px,1.9vw,8.5px);
+    letter-spacing:0.16em;
+    text-transform:uppercase;
+    color:var(--muted);
+    white-space:nowrap;
+  }
+
+  /* ---------- Hands ---------- */
+  .hand{
+    position:absolute;
+    left:50%;
+    bottom:50%;
+    transform-origin:50% 100%;
+    border-radius:6px;
+    will-change:transform;
+    z-index:3;
+    filter:drop-shadow(0 2px 3px rgba(0,0,0,0.55));
+  }
+
+  .hour-hand{
+    width:clamp(3px,1.7%,5.5px);
+    height:24%;
+    background:var(--text);
+  }
+
+  .minute-hand{
+    width:clamp(2.2px,1.2%,4.2px);
+    height:34%;
+    background:var(--text);
+  }
+
+  .second-hand{
+    width:1.5px;
+    height:38%;
+    background:var(--second);
+    opacity:0.85;
+  }
+
+  .second-hand::after{
+    content:"";
+    position:absolute;
+    left:50%;
+    bottom:-12px;
+    width:1.5px;
+    height:12px;
+    background:var(--second);
+    transform:translateX(-50%);
+  }
+
+  .pivot{
+    position:absolute;
+    top:50%;
+    left:50%;
+    width:10px;
+    height:10px;
+    background:var(--text);
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    box-shadow:0 0 0 3px #000, 0 1px 3px rgba(0,0,0,0.6);
+    z-index:4;
+  }
+</style>
+</head>
+<body>
+
+  <div class="page">
+
+    <div class="clock-wrapper">
+      <div class="clock-bezel">
+        <div class="clock" id="clock">
+          <!-- ticks and numbers injected by JS -->
+
+          <div class="reverse-label">
+            <span class="label-text">REVERSE CLOCK</span>
+            <span class="label-arrow">&#8592;</span>
+          </div>
+
+          <div class="digital-readout">
+            <div class="digital-time" id="digitalTime">--:--:-- --</div>
+            <div class="date" id="dateDisplay">&nbsp;</div>
+          </div>
+
+          <div class="hand hour-hand" id="hourHand"></div>
+          <div class="hand minute-hand" id="minuteHand"></div>
+          <div class="hand second-hand" id="secondHand"></div>
+          <div class="pivot"></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+(function(){
+  "use strict";
+
+  var clock       = document.getElementById('clock');
+  var hourHand    = document.getElementById('hourHand');
+  var minuteHand  = document.getElementById('minuteHand');
+  var secondHand  = document.getElementById('secondHand');
+  var digitalTime = document.getElementById('digitalTime');
+  var dateDisplay = document.getElementById('dateDisplay');
+
+  var DEG = Math.PI / 180;
+
+  // ---- Elements created once, repositioned on every layout pass ----
+  var tickEls   = [];
+  var numberEls = [];
+
+  function buildTicksAndNumbers(){
+    // Clear any previous nodes (safety, in case of re-init)
+    tickEls.forEach(function(el){ el.remove(); });
+    numberEls.forEach(function(el){ el.remove(); });
+    tickEls = [];
+    numberEls = [];
+
+    // 60 ticks: 12 major (aligned with numbers), 48 minor
+    for (var k = 0; k < 60; k++){
+      var tick = document.createElement('div');
+      var isMajor = (k % 5 === 0);
+      tick.className = 'tick ' + (isMajor ? 'major' : 'minor');
+      clock.appendChild(tick);
+      tickEls.push(tick);
+    }
+
+    // 12 numbers, arranged in reverse order (12,1,2,...11 going anti-clockwise)
+    for (var n = 1; n <= 12; n++){
+      var num = document.createElement('div');
+      num.className = 'number';
+      num.textContent = String(n);
+      clock.appendChild(num);
+      numberEls.push({ el: num, value: n });
+    }
+  }
+
+  // ---- Geometry: measure the real, rendered clock and place everything ----
+  function layout(){
+    var rect = clock.getBoundingClientRect();
+    var size = Math.min(rect.width, rect.height);
+    if (size <= 0) return;
+
+    var radius = size / 2;
+    var cx = rect.width / 2;
+    var cy = rect.height / 2;
+
+    // Font size for the hour numbers, scaled to clock size
+    var fontSize = Math.max(11, Math.min(22, radius * 0.115));
+    // Keep numbers fully inside the dial: inset by font size + margin
+    var numberRadius = radius - (fontSize * 1.05) - Math.max(6, radius * 0.03);
+
+    numberEls.forEach(function(item){
+      var n = item.value;
+      // Standard clock angle for hour n (12 at top, clockwise)
+      var normalAngle = ((n % 12) * 30 - 90) * DEG;
+      // Mirror the x-axis to build the REVERSE dial (12 stays at top,
+      // 1..11 run anti-clockwise instead of clockwise)
+      var x = cx - numberRadius * Math.cos(normalAngle);
+      var y = cy + numberRadius * Math.sin(normalAngle);
+
+      item.el.style.left = x + 'px';
+      item.el.style.top  = y + 'px';
+      item.el.style.fontSize = fontSize + 'px';
+    });
+
+    // Ticks: rotate-and-push-out technique, using the SAME mirrored
+    // rotation convention as the hands, so dial and motion stay consistent.
+    var outerInset = Math.max(6, radius * 0.045);
+    var tickOuterRadius = radius - outerInset;
+    var majorLen = radius * 0.09;
+    var minorLen = radius * 0.045;
+    var majorWidth = Math.max(2, radius * 0.014);
+    var minorWidth = Math.max(1, radius * 0.007);
+
+    tickEls.forEach(function(tick, k){
+      var isMajor = (k % 5 === 0);
+      var len = isMajor ? majorLen : minorLen;
+      var width = isMajor ? majorWidth : minorWidth;
+      var d = tickOuterRadius - (len / 2);
+
+      // Mirrored rotation: negative of the normal clockwise angle
+      var normalAngleDeg = k * 6; // 0 = 12 o'clock position, clockwise
+      var rot = -normalAngleDeg;
+
+      tick.style.width  = width + 'px';
+      tick.style.height = len + 'px';
+      tick.style.transform =
+        'translate(-50%,-50%) rotate(' + rot + 'deg) translateY(' + (-d) + 'px)';
+    });
+  }
+
+  // ---- Time: compute mirrored (anti-clockwise) hand rotations ----
+  function updateHands(){
+    var now = new Date();
+
+    var ms = now.getMilliseconds();
+    var s  = now.getSeconds() + ms / 1000;
+    var m  = now.getMinutes() + s / 60;
+    var h  = (now.getHours() % 12) + m / 60;
+
+    // Mirroring the dial means every hand rotates by the NEGATIVE of the
+    // angle it would use on a normal clock -> true anti-clockwise motion
+    // that stays mathematically locked to the reversed number layout.
+    var secondDeg = -(s * 6);
+    var minuteDeg = -(m * 6);
+    var hourDeg   = -(h * 30);
+
+    hourHand.style.transform   = 'translateX(-50%) rotate(' + hourDeg   + 'deg)';
+    minuteHand.style.transform = 'translateX(-50%) rotate(' + minuteDeg + 'deg)';
+    secondHand.style.transform = 'translateX(-50%) rotate(' + secondDeg + 'deg)';
+
+    return now;
+  }
+
+  function pad(n){ return (n < 10 ? '0' : '') + n; }
+
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var DAYS = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+
+  function updateDigital(now){
+    var h24 = now.getHours();
+    var period = h24 >= 12 ? 'PM' : 'AM';
+    var h12 = h24 % 12;
+    if (h12 === 0) h12 = 12;
+
+    digitalTime.textContent =
+      pad(h12) + ':' + pad(now.getMinutes()) + ':' + pad(now.getSeconds()) + ' ' + period;
+
+    // Compact caption, styled like the LCD label under the reference clock's readout
+    dateDisplay.textContent =
+      DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + ' ' + now.getFullYear();
+  }
+
+  // ---- Animation loop ----
+  var lastSecond = -1;
+  function tick(){
+    var now = updateHands();
+    var sec = now.getSeconds();
+    if (sec !== lastSecond){
+      updateDigital(now);
+      lastSecond = sec;
+    }
+    requestAnimationFrame(tick);
+  }
+
+  // ---- Resize handling ----
+  var resizeQueued = false;
+  function queueLayout(){
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(function(){
+      layout();
+      resizeQueued = false;
+    });
+  }
+
+  window.addEventListener('resize', queueLayout);
+  window.addEventListener('orientationchange', queueLayout);
+
+  if (typeof ResizeObserver !== 'undefined'){
+    new ResizeObserver(queueLayout).observe(clock);
+  }
+
+  // ---- Init ----
+  buildTicksAndNumbers();
+  layout();
+  updateDigital(new Date());
+  requestAnimationFrame(tick);
+
+})();
+</script>
+
+</body>
+</html>
